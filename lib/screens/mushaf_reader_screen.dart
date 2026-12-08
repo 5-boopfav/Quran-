@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,29 +24,17 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
 
   final PageFlipController _controller = PageFlipController();
 
+  final Map<int, Future<Map<String, dynamic>>> _pageFutures = {};
+
   int _page = 1;
 
   @override
   void initState() {
     super.initState();
+
     _page = widget.initialPage.clamp(1, 604);
-  }
 
-  Future<void> _savePage(int page) async {
-    _page = page.clamp(1, 604);
-
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_lastPageKey, _page);
-
-    if (mounted) {
-      setState(() {});
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
+    _preloadAround(_page - 1);
   }
 
   Future<Map<String, dynamic>> _loadPage(int page) async {
@@ -54,26 +45,213 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
     return jsonDecode(raw) as Map<String, dynamic>;
   }
 
+  Future<Map<String, dynamic>> _getPage(int page) {
+    final safePage = page.clamp(1, 604);
+
+    return _pageFutures.putIfAbsent(
+      safePage,
+      () => _loadPage(safePage),
+    );
+  }
+
+  void _preloadAround(int index) {
+    for (int offset = -4; offset <= 5; offset++) {
+      final page = index + offset + 1;
+
+      if (page < 1 || page > 604) {
+        continue;
+      }
+
+      final future = _getPage(page);
+
+      // تجهيز الصفحات المجاورة دون انتظار انتهاء التقليب.
+      unawaited(
+        future.then<void>(
+          (_) {},
+          onError: (Object error) {},
+        ),
+      );
+    }
+  }
+
+  void _handlePageTurn(FlipDirection direction) {
+    final currentIndex = _controller.currentPageIndex;
+
+    _preloadAround(currentIndex);
+  }
+
+  Future<void> _savePage(int page) async {
+    _page = page.clamp(1, 604);
+
+    if (mounted) {
+      setState(() {});
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+
+    await prefs.setInt(_lastPageKey, _page);
+
+    _preloadAround(_page - 1);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFE9E4D8),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFFE9E4D8),
-        title: Text(
-          'المصحف · صفحة $_page من 604',
-          style: const TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
+      backgroundColor: const Color(0xFFFFFDF6),
+
+      body: LayoutBuilder(
+        builder: (context, outer) {
+          final width = outer.maxWidth;
+          final height = outer.maxHeight;
+
+          final isWide = width > height;
+
+          final pageAspect = isWide
+              ? width / 2 / height
+              : width / height;
+
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              // المصحف يملأ مساحة الشاشة المتاحة.
+              TurnablePage(
+                controller: _controller,
+                pageCount: 604,
+
+                pageViewMode: isWide
+                    ? PageViewMode.double
+                    : PageViewMode.single,
+
+                aspectRatio: pageAspect,
+
+                textDirection: TextDirection.rtl,
+
+                pageCacheExtent: 5,
+
+                settings: FlipSettings(
+                  startPageIndex: widget.initialPage - 1,
+                  flippingTime: 360,
+                  drawShadow: true,
+                  showCenterShadow: true,
+                  enableEasing: true,
+                  enableInertia: true,
+                  cornerTriggerAreaSize: 0.25,
+                  pageBackgroundColor: const Color(0xFFFFFDF6),
+                ),
+
+                onPageTurn: _handlePageTurn,
+
+                semanticsValueBuilder: (index, count) {
+                  return 'صفحة ${index + 1} من $count';
+                },
+
+                onPageChanged: (leftIndex, rightIndex) {
+                  _savePage(_controller.currentPageIndex + 1);
+                },
+
+                builder: (context, pageIndex, constraints) {
+                  final pageNumber = pageIndex + 1;
+
+                  return FutureBuilder<Map<String, dynamic>>(
+                    future: _getPage(pageNumber),
+
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState !=
+                          ConnectionState.done) {
+                        return const ColoredBox(
+                          color: Color(0xFFFFFDF6),
+                          child: Center(
+                            child: CircularProgressIndicator(),
+                          ),
+                        );
+                      }
+
+                      if (snapshot.hasError || !snapshot.hasData) {
+                        return const ColoredBox(
+                          color: Color(0xFFFFFDF6),
+                          child: Center(
+                            child: Text('تعذر تحميل الصفحة'),
+                          ),
+                        );
+                      }
+
+                      return MushafPage(
+                        data: snapshot.data!,
+                        pageNumber: pageNumber,
+                        size: constraints.biggest,
+                      );
+                    },
+                  );
+                },
+              ),
+
+              // شريط علوي فوق الصفحة دون حجز مساحة منها.
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: SafeArea(
+                  bottom: false,
+                  child: _buildTopBar(),
+                ),
+              ),
+
+              // شريط سفلي فوق الصفحة.
+              Positioned(
+                bottom: 0,
+                left: 0,
+                right: 0,
+                child: SafeArea(
+                  top: false,
+                  child: _buildBottomBar(),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildTopBar() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE9E4D8).withValues(alpha: 0.88),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'رجوع',
+            onPressed: () => Navigator.maybePop(context),
+            icon: const Icon(Icons.arrow_back),
           ),
-        ),
-        centerTitle: true,
-        actions: [
+
+          Expanded(
+            child: Text(
+              'المصحف · صفحة $_page من 604',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+
           IconButton(
             tooltip: 'الصفحة السابقة',
             onPressed: () => _controller.previousPage(),
             icon: const Icon(Icons.chevron_right),
           ),
+
           IconButton(
             tooltip: 'الصفحة التالية',
             onPressed: () => _controller.nextPage(),
@@ -81,109 +259,40 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
           ),
         ],
       ),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, outer) {
-            final isWide = outer.maxWidth > outer.maxHeight;
+    );
+  }
 
-            final pageAspect = isWide
-                ? (outer.maxWidth / 2) / outer.maxHeight
-                : outer.maxWidth / outer.maxHeight;
+  Widget _buildBottomBar() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 5),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE9E4D8).withValues(alpha: 0.88),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          Text(
+            '$_page / 604',
+            style: const TextStyle(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
 
-            return Column(
-              children: [
-                Expanded(
-                  child: TurnablePage(
-                    controller: _controller,
-                    pageCount: 604,
-                    pageViewMode: isWide
-                        ? PageViewMode.double
-                        : PageViewMode.single,
-                    aspectRatio: pageAspect,
-                    textDirection: TextDirection.rtl,
-                    pageCacheExtent: 2,
+          const Spacer(),
 
-                    // أزلنا const لأن FlipSettings ليس منشئاً ثابتاً.
-                    settings: FlipSettings(
-                      startPageIndex: widget.initialPage - 1,
-                      flippingTime: 360,
-                      drawShadow: true,
-                      showCenterShadow: true,
-                      enableEasing: true,
-                      enableInertia: true,
-                      cornerTriggerAreaSize: 0.25,
-                      pageBackgroundColor: const Color(0xFFFFFDF6),
-                    ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            onPressed: () => _controller.jumpToFirstPage(),
+            icon: const Icon(Icons.first_page),
+          ),
 
-                    semanticsValueBuilder: (index, count) =>
-                        'صفحة ${index + 1} من $count',
-
-                    onPageChanged: (leftIndex, rightIndex) {
-                      _savePage(_controller.currentPageIndex + 1);
-                    },
-
-                    builder: (context, pageIndex, constraints) {
-                      return FutureBuilder<Map<String, dynamic>>(
-                        future: _loadPage(pageIndex + 1),
-                        builder: (context, snapshot) {
-                          if (snapshot.connectionState !=
-                              ConnectionState.done) {
-                            return const ColoredBox(
-                              color: Color(0xFFFFFDF6),
-                              child: Center(
-                                child: CircularProgressIndicator(),
-                              ),
-                            );
-                          }
-
-                          if (snapshot.hasError || !snapshot.hasData) {
-                            return const ColoredBox(
-                              color: Color(0xFFFFFDF6),
-                              child: Center(
-                                child: Text('تعذر تحميل الصفحة'),
-                              ),
-                            );
-                          }
-
-                          return MushafPage(
-                            data: snapshot.data!,
-                            pageNumber: pageIndex + 1,
-                            size: constraints.biggest,
-                          );
-                        },
-                      );
-                    },
-                  ),
-                ),
-
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 4, 18, 10),
-                  child: Row(
-                    children: [
-                      Text(
-                        '$_page / 604',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const Spacer(),
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () => _controller.jumpToFirstPage(),
-                        icon: const Icon(Icons.first_page),
-                      ),
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () => _controller.jumpToLastPage(),
-                        icon: const Icon(Icons.last_page),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            onPressed: () => _controller.jumpToLastPage(),
+            icon: const Icon(Icons.last_page),
+          ),
+        ],
       ),
     );
   }
@@ -221,21 +330,42 @@ class MushafPage extends StatelessWidget {
     final lines =
         (data['lines'] as List<dynamic>).cast<Map<String, dynamic>>();
 
-    final horizontalPadding =
-        (size.width * 0.055).clamp(8.0, 28.0);
+    final lineCount = math.max(lines.length, 1);
 
-    final fontSize =
-        (size.width / 17.5).clamp(12.0, 27.0);
+    final horizontalPadding = (size.width * 0.045)
+        .clamp(5.0, 24.0)
+        .toDouble();
+
+    final verticalPadding = (size.height * 0.018)
+        .clamp(5.0, 16.0)
+        .toDouble();
+
+    final availableTextHeight = math.max(
+      1.0,
+      size.height - verticalPadding * 2 - 45,
+    );
+
+    final fontByWidth = size.width / 17.5;
+
+    final fontByHeight =
+        availableTextHeight / (lineCount * 1.65);
+
+    final fontSize = math.min(
+      fontByWidth,
+      fontByHeight,
+    ).clamp(10.0, 32.0).toDouble();
 
     return ColoredBox(
       color: const Color(0xFFFFFDF6),
+
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           horizontalPadding,
-          12,
+          verticalPadding,
           horizontalPadding,
-          8,
+          verticalPadding,
         ),
+
         child: Column(
           children: [
             Container(
@@ -254,25 +384,30 @@ class MushafPage extends StatelessWidget {
               ),
             ),
 
-            const SizedBox(height: 8),
+            const SizedBox(height: 5),
 
             Expanded(
               child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: lines.map((line) {
-                  if (line['type'] == 'surah-header') {
-                    return Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Text(
-                        line['text'] as String,
-                        textAlign: TextAlign.center,
-                        textDirection: TextDirection.rtl,
-                        style: TextStyle(
-                          fontSize: fontSize * 0.92,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF72552C),
+                  final isHeader =
+                      line['type'] == 'surah-header';
+
+                  if (isHeader) {
+                    return Expanded(
+                      flex: 2,
+                      child: Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            line['text'] as String,
+                            textAlign: TextAlign.center,
+                            textDirection: TextDirection.rtl,
+                            style: TextStyle(
+                              fontSize: fontSize * 0.92,
+                              fontWeight: FontWeight.bold,
+                              color: const Color(0xFF72552C),
+                            ),
+                          ),
                         ),
                       ),
                     );
@@ -287,7 +422,7 @@ class MushafPage extends StatelessWidget {
                     return words[key] ?? '';
                   }).where((word) => word.isNotEmpty).join('  ');
 
-                  return Flexible(
+                  return Expanded(
                     child: Center(
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
@@ -310,7 +445,7 @@ class MushafPage extends StatelessWidget {
               ),
             ),
 
-            const SizedBox(height: 7),
+            const SizedBox(height: 5),
 
             Row(
               children: [
@@ -319,6 +454,7 @@ class MushafPage extends StatelessWidget {
                     color: Color(0xFFB89B62),
                   ),
                 ),
+
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Text(
@@ -329,6 +465,7 @@ class MushafPage extends StatelessWidget {
                     ),
                   ),
                 ),
+
                 const Expanded(
                   child: Divider(
                     color: Color(0xFFB89B62),
