@@ -1,0 +1,8 @@
+Dataset: quran-pages
+Author: odihamd
+Repository: https://github.com/ouryhamdalaye/madinah-mushaf-json
+Derived from:
+- https://github.com/zonetecde/mushaf-layout (page layout)
+- https://github.com/risan/quran-json (surah metadata)
+License: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).
+The full license text is in DATASET_LICENSE.txt.
