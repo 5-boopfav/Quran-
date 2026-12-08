@@ -95,10 +95,37 @@ class _MushafReaderScreenState
     _preloadAround(_page - 1);
   }
 
-  // تحديد الصفحات التي لها صور مرفوعة.
+  // الصفحات التي تتوفر لها صور حالياً.
   bool _hasMushafImage(int pageNumber) {
     return pageNumber == 1 ||
         (pageNumber >= 110 && pageNumber <= 118);
+  }
+
+  // عرض صورة المصحف مع المحافظة على أبعادها.
+  Widget _buildMushafImage(
+    int pageNumber,
+    Size size,
+  ) {
+    return SizedBox.expand(
+      child: ColoredBox(
+        color: const Color(0xFFFFFDF6),
+        child: Image.asset(
+          'assets/mushaf/images/$pageNumber.png',
+          fit: BoxFit.contain,
+          alignment: Alignment.center,
+          errorBuilder: (context, error, stackTrace) {
+            return const Center(
+              child: Text(
+                'تعذر عرض صورة الصفحة',
+                style: TextStyle(
+                  color: Color(0xFF72552C),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
   }
 
   @override
@@ -165,6 +192,15 @@ class _MushafReaderScreenState
                 builder: (context, pageIndex, constraints) {
                   final pageNumber = pageIndex + 1;
 
+                  // إذا كانت الصفحة لها صورة، نعرض الصورة مباشرة.
+                  if (_hasMushafImage(pageNumber)) {
+                    return _buildMushafImage(
+                      pageNumber,
+                      constraints.biggest,
+                    );
+                  }
+
+                  // بقية الصفحات تستخدم JSON كما كانت.
                   return FutureBuilder<Map<String, dynamic>>(
                     future: _getPage(pageNumber),
 
@@ -189,30 +225,6 @@ class _MushafReaderScreenState
                         );
                       }
 
-                      // عرض الصورة للصفحات المرفوعة.
-                      if (_hasMushafImage(pageNumber)) {
-                        return Image.asset(
-                          'assets/mushaf/images/$pageNumber.png',
-                          fit: BoxFit.contain,
-                          width: constraints.maxWidth,
-                          height: constraints.maxHeight,
-
-                          errorBuilder: (
-                            context,
-                            error,
-                            stackTrace,
-                          ) {
-                            // الرجوع إلى JSON عند غياب الصورة.
-                            return MushafPage(
-                              data: snapshot.data!,
-                              pageNumber: pageNumber,
-                              size: constraints.biggest,
-                            );
-                          },
-                        );
-                      }
-
-                      // بقية الصفحات تستمر باستخدام JSON.
                       return MushafPage(
                         data: snapshot.data!,
                         pageNumber: pageNumber,
