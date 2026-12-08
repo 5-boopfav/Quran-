@@ -16,10 +16,12 @@ class MushafReaderScreen extends StatefulWidget {
   });
 
   @override
-  State<MushafReaderScreen> createState() => _MushafReaderScreenState();
+  State<MushafReaderScreen> createState() =>
+      _MushafReaderScreenState();
 }
 
-class _MushafReaderScreenState extends State<MushafReaderScreen> {
+class _MushafReaderScreenState
+    extends State<MushafReaderScreen> {
   static const _lastPageKey = 'mushaf_last_page';
 
   final PageFlipController _controller = PageFlipController();
@@ -64,7 +66,6 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
 
       final future = _getPage(page);
 
-      // تجهيز الصفحات المجاورة دون انتظار انتهاء التقليب.
       unawaited(
         future.then<void>(
           (_) {},
@@ -94,6 +95,12 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
     _preloadAround(_page - 1);
   }
 
+  // تحديد الصفحات التي لها صور مرفوعة.
+  bool _hasMushafImage(int pageNumber) {
+    return pageNumber == 1 ||
+        (pageNumber >= 110 && pageNumber <= 118);
+  }
+
   @override
   void dispose() {
     _controller.dispose();
@@ -112,13 +119,11 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
 
           final isWide = width > height;
 
-          // نسبة أبعاد الكتاب المفتوح بالكامل في الوضع الأفقي.
           final pageAspect = width / height;
 
           return Stack(
             fit: StackFit.expand,
             children: [
-              // المصحف يملأ مساحة الشاشة المتاحة.
               TurnablePage(
                 controller: _controller,
                 pageCount: 604,
@@ -141,7 +146,8 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
                   enableEasing: true,
                   enableInertia: true,
                   cornerTriggerAreaSize: 0.25,
-                  pageBackgroundColor: const Color(0xFFFFFDF6),
+                  pageBackgroundColor:
+                      const Color(0xFFFFFDF6),
                 ),
 
                 onPageTurn: _handlePageTurn,
@@ -151,7 +157,9 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
                 },
 
                 onPageChanged: (leftIndex, rightIndex) {
-                  _savePage(_controller.currentPageIndex + 1);
+                  _savePage(
+                    _controller.currentPageIndex + 1,
+                  );
                 },
 
                 builder: (context, pageIndex, constraints) {
@@ -171,7 +179,8 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
                         );
                       }
 
-                      if (snapshot.hasError || !snapshot.hasData) {
+                      if (snapshot.hasError ||
+                          !snapshot.hasData) {
                         return const ColoredBox(
                           color: Color(0xFFFFFDF6),
                           child: Center(
@@ -180,6 +189,30 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
                         );
                       }
 
+                      // عرض الصورة للصفحات المرفوعة.
+                      if (_hasMushafImage(pageNumber)) {
+                        return Image.asset(
+                          'assets/mushaf/images/$pageNumber.png',
+                          fit: BoxFit.contain,
+                          width: constraints.maxWidth,
+                          height: constraints.maxHeight,
+
+                          errorBuilder: (
+                            context,
+                            error,
+                            stackTrace,
+                          ) {
+                            // الرجوع إلى JSON عند غياب الصورة.
+                            return MushafPage(
+                              data: snapshot.data!,
+                              pageNumber: pageNumber,
+                              size: constraints.biggest,
+                            );
+                          },
+                        );
+                      }
+
+                      // بقية الصفحات تستمر باستخدام JSON.
                       return MushafPage(
                         data: snapshot.data!,
                         pageNumber: pageNumber,
@@ -190,7 +223,7 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
                 },
               ),
 
-              // شريط علوي فوق الصفحة دون حجز مساحة منها.
+              // الشريط العلوي.
               Positioned(
                 top: 0,
                 left: 0,
@@ -201,7 +234,7 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
                 ),
               ),
 
-              // شريط سفلي فوق الصفحة.
+              // الشريط السفلي.
               Positioned(
                 bottom: 0,
                 left: 0,
@@ -221,9 +254,13 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
   Widget _buildTopBar() {
     return Container(
       margin: const EdgeInsets.fromLTRB(8, 4, 8, 0),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 8,
+        vertical: 3,
+      ),
       decoration: BoxDecoration(
-        color: const Color(0xFFE9E4D8).withValues(alpha: 0.88),
+        color: const Color(0xFFE9E4D8)
+            .withValues(alpha: 0.88),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -264,9 +301,13 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
   Widget _buildBottomBar() {
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 5),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: 2,
+      ),
       decoration: BoxDecoration(
-        color: const Color(0xFFE9E4D8).withValues(alpha: 0.88),
+        color: const Color(0xFFE9E4D8)
+            .withValues(alpha: 0.88),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -312,7 +353,8 @@ class MushafPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final verses =
-        (data['verses'] as List<dynamic>).cast<Map<String, dynamic>>();
+        (data['verses'] as List<dynamic>)
+            .cast<Map<String, dynamic>>();
 
     final words = <String, String>{};
 
@@ -327,7 +369,8 @@ class MushafPage extends StatelessWidget {
     }
 
     final lines =
-        (data['lines'] as List<dynamic>).cast<Map<String, dynamic>>();
+        (data['lines'] as List<dynamic>)
+            .cast<Map<String, dynamic>>();
 
     final lineCount = math.max(lines.length, 1);
 
@@ -412,7 +455,8 @@ class MushafPage extends StatelessWidget {
                     );
                   }
 
-                  final tokens = line['tokens'] as List<dynamic>;
+                  final tokens =
+                      line['tokens'] as List<dynamic>;
 
                   final text = tokens.map((token) {
                     final key =
@@ -455,7 +499,9 @@ class MushafPage extends StatelessWidget {
                 ),
 
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                  ),
                   child: Text(
                     '$pageNumber',
                     style: const TextStyle(
