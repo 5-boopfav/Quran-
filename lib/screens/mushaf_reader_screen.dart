@@ -112,9 +112,8 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
 
           final isWide = width > height;
 
-          final pageAspect = isWide
-              ? width / 2 / height
-              : width / height;
+          // نسبة أبعاد الكتاب المفتوح بالكامل في الوضع الأفقي.
+          final pageAspect = width / height;
 
           return Stack(
             fit: StackFit.expand,
