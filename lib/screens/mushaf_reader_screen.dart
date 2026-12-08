@@ -96,12 +96,12 @@ class _MushafReaderScreenState
   }
 
   // الصفحات التي تتوفر لها صور حالياً.
+  // الصفحة الأولى حُذفت صورتها، لذلك لا نحاول تحميلها.
   bool _hasMushafImage(int pageNumber) {
-    return pageNumber == 1 ||
-        (pageNumber >= 110 && pageNumber <= 118);
+    return pageNumber >= 110 && pageNumber <= 118;
   }
 
-  // عرض صورة المصحف مع المحافظة على أبعادها.
+  // عرض الصورة مباشرة، وعند فشلها نعود إلى JSON.
   Widget _buildMushafImage(
     int pageNumber,
     Size size,
@@ -114,17 +114,47 @@ class _MushafReaderScreenState
           fit: BoxFit.contain,
           alignment: Alignment.center,
           errorBuilder: (context, error, stackTrace) {
-            return const Center(
-              child: Text(
-                'تعذر عرض صورة الصفحة',
-                style: TextStyle(
-                  color: Color(0xFF72552C),
-                ),
-              ),
-            );
+            return _buildJsonPage(pageNumber, size);
           },
         ),
       ),
+    );
+  }
+
+  // عرض الصفحة من JSON.
+  // يستخدم للصفحات التي لا توجد لها صور،
+  // ويستخدم أيضاً كبديل عند فشل تحميل الصورة.
+  Widget _buildJsonPage(
+    int pageNumber,
+    Size size,
+  ) {
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _getPage(pageNumber),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const ColoredBox(
+            color: Color(0xFFFFFDF6),
+            child: Center(
+              child: CircularProgressIndicator(),
+            ),
+          );
+        }
+
+        if (snapshot.hasError || !snapshot.hasData) {
+          return const ColoredBox(
+            color: Color(0xFFFFFDF6),
+            child: Center(
+              child: Text('تعذر تحميل الصفحة'),
+            ),
+          );
+        }
+
+        return MushafPage(
+          data: snapshot.data!,
+          pageNumber: pageNumber,
+          size: size,
+        );
+      },
     );
   }
 
@@ -138,7 +168,6 @@ class _MushafReaderScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFFFFDF6),
-
       body: LayoutBuilder(
         builder: (context, outer) {
           final width = outer.maxWidth;
@@ -192,7 +221,7 @@ class _MushafReaderScreenState
                 builder: (context, pageIndex, constraints) {
                   final pageNumber = pageIndex + 1;
 
-                  // إذا كانت الصفحة لها صورة، نعرض الصورة مباشرة.
+                  // إذا كانت الصورة موجودة، نعرضها مباشرة.
                   if (_hasMushafImage(pageNumber)) {
                     return _buildMushafImage(
                       pageNumber,
@@ -200,37 +229,10 @@ class _MushafReaderScreenState
                     );
                   }
 
-                  // بقية الصفحات تستخدم JSON كما كانت.
-                  return FutureBuilder<Map<String, dynamic>>(
-                    future: _getPage(pageNumber),
-
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState !=
-                          ConnectionState.done) {
-                        return const ColoredBox(
-                          color: Color(0xFFFFFDF6),
-                          child: Center(
-                            child: CircularProgressIndicator(),
-                          ),
-                        );
-                      }
-
-                      if (snapshot.hasError ||
-                          !snapshot.hasData) {
-                        return const ColoredBox(
-                          color: Color(0xFFFFFDF6),
-                          child: Center(
-                            child: Text('تعذر تحميل الصفحة'),
-                          ),
-                        );
-                      }
-
-                      return MushafPage(
-                        data: snapshot.data!,
-                        pageNumber: pageNumber,
-                        size: constraints.biggest,
-                      );
-                    },
+                  // بقية الصفحات تستخدم JSON.
+                  return _buildJsonPage(
+                    pageNumber,
+                    constraints.biggest,
                   );
                 },
               ),
@@ -411,7 +413,6 @@ class MushafPage extends StatelessWidget {
 
     return ColoredBox(
       color: const Color(0xFFFFFDF6),
-
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           horizontalPadding,
@@ -419,7 +420,6 @@ class MushafPage extends StatelessWidget {
           horizontalPadding,
           verticalPadding,
         ),
-
         child: Column(
           children: [
             Container(
