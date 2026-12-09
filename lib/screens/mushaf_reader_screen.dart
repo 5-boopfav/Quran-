@@ -1,4 +1,4 @@
-import 'dart:async';
+Import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -24,19 +24,9 @@ class _MushafReaderScreenState
     extends State<MushafReaderScreen> {
   static const _lastPageKey = 'mushaf_last_page';
 
-  // صفحات بداية الأجزاء الثلاثين في مصحف المدينة المنورة.
-  static const List<int> _juzStartPages = [
-    1, 22, 42, 62, 82, 102, 121, 142, 162, 182,
-    201, 222, 242, 262, 282, 302, 322, 342, 362, 382,
-    402, 422, 442, 462, 482, 502, 522, 542, 562, 582,
-  ];
-
   final PageFlipController _controller = PageFlipController();
 
-  final Map<int, Future>> _pageFutures = {};
-
-  Map<int, String> _surahNamesById = {};
-  List> _surahMetaList = [];
+  final Map<int, Future<Map<String, dynamic>>> _pageFutures = {};
 
   int _page = 1;
 
@@ -46,98 +36,10 @@ class _MushafReaderScreenState
 
     _page = widget.initialPage.clamp(1, 604);
 
-    _loadSurahMeta();
     _preloadAround(_page - 1);
   }
 
-  Future<void> _loadSurahMeta() async {
-    try {
-      final raw = await rootBundle.loadString('assets/mushaf/meta.json');
-      final decoded = jsonDecode(raw) as List<dynamic>;
-      final list = decoded.cast>();
-      final map = <int, String>{};
-
-      for (final item in list) {
-        final id = item['id'];
-        final name = item['name'];
-        if (id is int && name is String) {
-          map[id] = name;
-        }
-      }
-
-      if (!mounted) return;
-      setState(() {
-        _surahMetaList = list;
-        _surahNamesById = map;
-      });
-    } catch (_) {
-      // نبقي على الاحتياط الآمن في حال تعذر قراءة meta.json.
-    }
-  }
-
-  static int _juzForPage(int pageNumber) {
-    final safePage = pageNumber.clamp(1, 604);
-    int juz = 1;
-    for (int i = 0; i < _juzStartPages.length; i++) {
-      if (safePage >= _juzStartPages[i]) {
-        juz = i + 1;
-      } else {
-        break;
-      }
-    }
-    return juz;
-  }
-
-  int? _inferSurahIdFromPageNumber(int pageNumber) {
-    if (_surahMetaList.isEmpty) return null;
-    int? currentId;
-    for (final surah in _surahMetaList) {
-      final start = surah['start_page'];
-      final id = surah['id'];
-      if (start is int && id is int && pageNumber >= start) {
-        currentId = id;
-      } else if (start is int && pageNumber < start) {
-        break;
-      }
-    }
-    return currentId;
-  }
-
-  String _resolveSurahName(int pageNumber, {Map<String, dynamic>? pageData}) {
-    if (pageData != null) {
-      final versesRaw = pageData['verses'];
-      if (versesRaw is List && versesRaw.isNotEmpty) {
-        final firstVerse = versesRaw.first;
-        if (firstVerse is Map<String, dynamic>) {
-          final surahNum = firstVerse['surah_number'];
-          if (surahNum is int && _surahNamesById.containsKey(surahNum)) {
-            return _surahNamesById[surahNum]!;
-          }
-        }
-      }
-
-      final linesRaw = pageData['lines'];
-      if (linesRaw is List) {
-        for (final line in linesRaw) {
-          if (line is Map<String, dynamic> && line['type'] == 'surah-header') {
-            final headerText = (line['text'] as String?)?.trim();
-            if (headerText != null && headerText.isNotEmpty) {
-              return headerText;
-            }
-          }
-        }
-      }
-    }
-
-    final inferredId = _inferSurahIdFromPageNumber(pageNumber);
-    if (inferredId != null && _surahNamesById.containsKey(inferredId)) {
-      return _surahNamesById[inferredId]!;
-    }
-
-    return 'سورة الفاتحة';
-  }
-
-  Future> _loadPage(int page) async {
+  Future<Map<String, dynamic>> _loadPage(int page) async {
     final raw = await rootBundle.loadString(
       'assets/mushaf/pages/page-${page.toString().padLeft(3, '0')}.json',
     );
@@ -145,7 +47,7 @@ class _MushafReaderScreenState
     return jsonDecode(raw) as Map<String, dynamic>;
   }
 
-  Future> _getPage(int page) {
+  Future<Map<String, dynamic>> _getPage(int page) {
     final safePage = page.clamp(1, 604);
 
     return _pageFutures.putIfAbsent(
@@ -203,33 +105,29 @@ class _MushafReaderScreenState
     _preloadAround(_page - 1);
   }
 
-  // عرض صورة المصحف مباشرة داخل إطار الصفحة المتقلب.
+  // عرض صورة المصحف مباشرة.
   Widget _buildMushafImage(
     int pageNumber,
     Size size,
   ) {
-    final juzNumber = _juzForPage(pageNumber);
-    final surahName = _resolveSurahName(pageNumber);
-
-    return _MushafPageFrame(
-      pageNumber: pageNumber,
-      juzNumber: juzNumber,
-      surahName: surahName,
-      size: size,
-      child: Image.asset(
-        'assets/mushaf/images/$pageNumber.png',
-        fit: BoxFit.contain,
-        alignment: Alignment.center,
-        errorBuilder: (context, error, stackTrace) {
-          return const Center(
-            child: Text(
-              'تعذر عرض صورة الصفحة',
-              style: TextStyle(
-                color: Color(0xFF72552C),
+    return SizedBox.expand(
+      child: ColoredBox(
+        color: const Color(0xFFFFFDF6),
+        child: Image.asset(
+          'assets/mushaf/images/$pageNumber.png',
+          fit: BoxFit.contain,
+          alignment: Alignment.center,
+          errorBuilder: (context, error, stackTrace) {
+            return const Center(
+              child: Text(
+                'تعذر عرض صورة الصفحة',
+                style: TextStyle(
+                  color: Color(0xFF72552C),
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
@@ -307,7 +205,7 @@ class _MushafReaderScreenState
                   }
 
                   // بقية الصفحات تستمر باستخدام JSON.
-                  return FutureBuilder>(
+                  return FutureBuilder<Map<String, dynamic>>(
                     future: _getPage(pageNumber),
                     builder: (context, snapshot) {
                       if (snapshot.connectionState !=
@@ -330,22 +228,10 @@ class _MushafReaderScreenState
                         );
                       }
 
-                      final juzNumber = _juzForPage(pageNumber);
-                      final surahName = _resolveSurahName(
-                        pageNumber,
-                        pageData: snapshot.data!,
-                      );
-
-                      return _MushafPageFrame(
+                      return MushafPage(
+                        data: snapshot.data!,
                         pageNumber: pageNumber,
-                        juzNumber: juzNumber,
-                        surahName: surahName,
                         size: constraints.biggest,
-                        child: MushafPage(
-                          data: snapshot.data!,
-                          pageNumber: pageNumber,
-                          size: constraints.biggest,
-                        ),
                       );
                     },
                   );
@@ -467,142 +353,6 @@ class _MushafReaderScreenState
   }
 }
 
-class _MushafPageFrame extends StatelessWidget {
-  final int pageNumber;
-  final int juzNumber;
-  final String surahName;
-  final Size size;
-  final Widget child;
-
-  const _MushafPageFrame({
-    required this.pageNumber,
-    required this.juzNumber,
-    required this.surahName,
-    required this.size,
-    required this.child,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final outerPadH = (size.width * 0.025).clamp(4.0, 14.0).toDouble();
-    final outerPadTop = (size.height * 0.068).clamp(44.0, 72.0).toDouble();
-    final outerPadBottom = (size.height * 0.062).clamp(40.0, 66.0).toDouble();
-
-    return ColoredBox(
-      color: const Color(0xFFFFFDF6),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          outerPadH,
-          outerPadTop,
-          outerPadH,
-          outerPadBottom,
-        ),
-        child: Container(
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFFDF6),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: const Color(0xFFB89B62),
-              width: 1.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF72552C).withValues(alpha: 0.08),
-                blurRadius: 6,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Column(
-            children: [
-              // رأس الإطار المتقلب: اسم السورة ورقم الجزء.
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 5,
-                ),
-                decoration: const BoxDecoration(
-                  color: Color(0xFFF6F1E4),
-                  borderRadius: BorderRadius.vertical(
-                    top: Radius.circular(10.5),
-                  ),
-                  border: Border(
-                    bottom: BorderSide(
-                      color: Color(0xFFB89B62),
-                      width: 0.9,
-                    ),
-                  ),
-                ),
-                child: Row(
-                  textDirection: TextDirection.rtl,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        surahName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.right,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF72552C),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'الجزء $juzNumber',
-                      maxLines: 1,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF176B5B),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // محتوى الصفحة (نص JSON أو صورة PNG).
-              Expanded(child: child),
-
-              // ذيل الإطار المتقلب: رقم الصفحة.
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 4,
-                ),
-                decoration: const BoxDecoration(
-                  color: Color(0xFFF6F1E4),
-                  borderRadius: BorderRadius.vertical(
-                    bottom: Radius.circular(10.5),
-                  ),
-                  border: Border(
-                    top: BorderSide(
-                      color: Color(0xFFB89B62),
-                      width: 0.9,
-                    ),
-                  ),
-                ),
-                child: Center(
-                  child: Text(
-                    'صفحة $pageNumber',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF72552C),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class MushafPage extends StatelessWidget {
   final Map<String, dynamic> data;
   final int pageNumber;
@@ -619,7 +369,7 @@ class MushafPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final verses =
         (data['verses'] as List<dynamic>)
-            .cast>();
+            .cast<Map<String, dynamic>>();
 
     final words = <String, String>{};
 
@@ -635,7 +385,7 @@ class MushafPage extends StatelessWidget {
 
     final lines =
         (data['lines'] as List<dynamic>)
-            .cast>();
+            .cast<Map<String, dynamic>>();
 
     final lineCount = math.max(lines.length, 1);
 
