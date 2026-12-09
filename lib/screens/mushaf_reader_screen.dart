@@ -35,7 +35,6 @@ class _MushafReaderScreenState
 
   int _page = 1;
 
-  bool _metadataReady = false;
   String? _metadataError;
 
   final Map<int, String> _surahNames = {};
@@ -181,7 +180,6 @@ class _MushafReaderScreenState
       if (!mounted) return;
 
       setState(() {
-        _metadataReady = true;
         _metadataError = null;
       });
     } catch (error, stackTrace) {
@@ -191,7 +189,6 @@ class _MushafReaderScreenState
       if (!mounted) return;
 
       setState(() {
-        _metadataReady = false;
         _metadataError = error.toString();
       });
     }
@@ -319,7 +316,6 @@ class _MushafReaderScreenState
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // صورة الصفحة
           Positioned.fill(
             child: Image.asset(
               _getPageImagePath(pageNumber),
@@ -341,7 +337,6 @@ class _MushafReaderScreenState
             ),
           ),
 
-          // إطار المصحف
           Positioned.fill(
             child: ColorFiltered(
               colorFilter: const ColorFilter.mode(
@@ -369,7 +364,6 @@ class _MushafReaderScreenState
             ),
           ),
 
-          // اسم السورة
           Positioned(
             left: size.width * 0.105,
             top: size.height * 0.012,
@@ -391,7 +385,6 @@ class _MushafReaderScreenState
             ),
           ),
 
-          // رقم الجزء
           Positioned(
             right: size.width * 0.105,
             top: size.height * 0.012,
@@ -413,7 +406,6 @@ class _MushafReaderScreenState
             ),
           ),
 
-          // رقم الصفحة
           Positioned(
             left: size.width * 0.43,
             bottom: size.height * 0.006,
@@ -505,8 +497,6 @@ class _MushafReaderScreenState
           final height = outer.maxHeight;
           final isWide = width > height;
 
-          // عمودي: نفس نسبة الشاشة السابقة.
-          // أفقي: نصف العرض لكل صفحة لتكبيرها.
           final pageAspect = isWide
               ? (width / 2) / height
               : width / height;
@@ -526,7 +516,6 @@ class _MushafReaderScreenState
                       : PageViewMode.single,
 
                   aspectRatio: pageAspect,
-
                   textDirection: TextDirection.rtl,
                   pageCacheExtent: 5,
 
@@ -567,7 +556,6 @@ class _MushafReaderScreenState
                   ) {
                     final pageNumber = pageIndex + 1;
 
-                    // عرض الصورة مباشرة دون انتظار JSON.
                     return _buildMushafImage(
                       pageNumber,
                       constraints.biggest,
@@ -575,7 +563,6 @@ class _MushafReaderScreenState
                   },
                 ),
 
-              // الشريط العلوي
               Positioned(
                 top: 0,
                 left: 0,
@@ -586,7 +573,6 @@ class _MushafReaderScreenState
                 ),
               ),
 
-              // الشريط السفلي
               Positioned(
                 bottom: 0,
                 left: 0,
@@ -624,6 +610,7 @@ class _MushafReaderScreenState
             },
             icon: const Icon(Icons.arrow_back),
           ),
+
           Expanded(
             child: Text(
               'المصحف · صفحة $_page من $_totalPages',
@@ -634,6 +621,7 @@ class _MushafReaderScreenState
               ),
             ),
           ),
+
           IconButton(
             tooltip: 'الصفحة السابقة',
             onPressed: () {
@@ -641,6 +629,7 @@ class _MushafReaderScreenState
             },
             icon: const Icon(Icons.chevron_right),
           ),
+
           IconButton(
             tooltip: 'الصفحة التالية',
             onPressed: () {
@@ -673,7 +662,9 @@ class _MushafReaderScreenState
               fontWeight: FontWeight.w600,
             ),
           ),
+
           const Spacer(),
+
           IconButton(
             visualDensity: VisualDensity.compact,
             onPressed: () {
@@ -681,6 +672,7 @@ class _MushafReaderScreenState
             },
             icon: const Icon(Icons.first_page),
           ),
+
           IconButton(
             visualDensity: VisualDensity.compact,
             onPressed: () {
