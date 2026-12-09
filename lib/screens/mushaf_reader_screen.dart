@@ -23,7 +23,7 @@ class _MushafReaderScreenState
   static const _lastPageKey = 'mushaf_last_page';
 
   static const _framePath =
-      'assets/mushaf/images/bahmad_mushaf_frame.png';
+      'assets/mushaf/images/1252512524.png';
 
   final PageFlipController _controller = PageFlipController();
 
