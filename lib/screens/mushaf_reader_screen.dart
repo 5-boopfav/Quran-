@@ -22,6 +22,9 @@ class _MushafReaderScreenState
   static const int _totalPages = 604;
   static const _lastPageKey = 'mushaf_last_page';
 
+  static const _framePath =
+      'assets/mushaf/images/bahmad_mushaf_frame.png';
+
   final PageFlipController _controller = PageFlipController();
 
   int _page = 1;
@@ -93,35 +96,53 @@ class _MushafReaderScreenState
     bool isWide,
   ) {
     return SizedBox.expand(
-      child: ColoredBox(
-        color: const Color(0xFFFFFDF6),
-        child: Image.asset(
-          _imagePath(pageNumber),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(
+            color: const Color(0xFFFFFDF6),
+            child: Image.asset(
+              _imagePath(pageNumber),
+              fit: isWide
+                  ? BoxFit.fill
+                  : BoxFit.contain,
+              alignment: Alignment.center,
+              gaplessPlayback: true,
+              errorBuilder: (context, error, stackTrace) {
+                debugPrint(
+                  'تعذر تحميل صورة الصفحة $pageNumber: $error',
+                );
 
-          // عمودي: يحافظ على تناسب الصورة.
-          // أفقي: يملأ العرض والارتفاع دون قص.
-          fit: isWide ? BoxFit.fill : BoxFit.contain,
+                return Center(
+                  child: Text(
+                    'تعذر تحميل صورة الصفحة $pageNumber',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Color(0xFF72552C),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
 
-          alignment: Alignment.center,
+          // إطار المصحف فوق صورة الصفحة.
+          Positioned.fill(
+            child: Image.asset(
+              _framePath,
+              fit: BoxFit.fill,
+              alignment: Alignment.center,
+              gaplessPlayback: true,
+              errorBuilder: (context, error, stackTrace) {
+                debugPrint(
+                  'تعذر تحميل إطار المصحف: $error',
+                );
 
-          gaplessPlayback: true,
-
-          errorBuilder: (context, error, stackTrace) {
-            debugPrint(
-              'تعذر تحميل صورة الصفحة $pageNumber: $error',
-            );
-
-            return Center(
-              child: Text(
-                'تعذر تحميل صورة الصفحة $pageNumber',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Color(0xFF72552C),
-                ),
-              ),
-            );
-          },
-        ),
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
