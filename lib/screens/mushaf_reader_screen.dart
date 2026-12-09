@@ -97,9 +97,9 @@ class _MushafReaderScreenState
   ) {
     final horizontalPadding = size.width * 0.07;
 
-    final verticalPadding = isWide
-        ? size.height * 0.09
-        : 0.0;
+    // ضبط مساحة النص داخل الإطار في الوضعين.
+    final topPadding = size.height * 0.065;
+    final bottomPadding = size.height * 0.075;
 
     return SizedBox.expand(
       child: Stack(
@@ -110,9 +110,9 @@ class _MushafReaderScreenState
             child: Padding(
               padding: EdgeInsets.fromLTRB(
                 horizontalPadding,
-                verticalPadding,
+                topPadding,
                 horizontalPadding,
-                verticalPadding,
+                bottomPadding,
               ),
               child: SizedBox.expand(
                 child: Image.asset(
@@ -140,24 +140,47 @@ class _MushafReaderScreenState
             ),
           ),
 
-          // إطار المصحف مع ترك مساحة أعلى شريط الإشعارات.
+          // إطار المصحف.
           Positioned(
             top: MediaQuery.of(context).padding.top,
             left: 0,
             right: 0,
             bottom: 0,
-            child: Image.asset(
-              _framePath,
-              fit: BoxFit.fill,
-              alignment: Alignment.center,
-              gaplessPlayback: true,
-              errorBuilder: (context, error, stackTrace) {
-                debugPrint(
-                  'تعذر تحميل إطار المصحف: $error',
-                );
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.asset(
+                  _framePath,
+                  fit: BoxFit.fill,
+                  alignment: Alignment.center,
+                  gaplessPlayback: true,
+                  errorBuilder: (context, error, stackTrace) {
+                    debugPrint(
+                      'تعذر تحميل إطار المصحف: $error',
+                    );
 
-                return const SizedBox.shrink();
-              },
+                    return const SizedBox.shrink();
+                  },
+                ),
+
+                // رقم الصفحة داخل شعار الكتاب أسفل الإطار.
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: size.height * 0.012,
+                  child: Center(
+                    child: Text(
+                      '$_page',
+                      textDirection: TextDirection.ltr,
+                      style: TextStyle(
+                        fontSize: size.width * 0.025,
+                        fontWeight: FontWeight.bold,
+                        color: const Color(0xFF294B62),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -184,168 +207,55 @@ class _MushafReaderScreenState
 
           final pageAspect = width / height;
 
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              TurnablePage(
-                controller: _controller,
-                pageCount: _totalPages,
+          return TurnablePage(
+            controller: _controller,
+            pageCount: _totalPages,
 
-                pageViewMode: isWide
-                    ? PageViewMode.double
-                    : PageViewMode.single,
+            pageViewMode: isWide
+                ? PageViewMode.double
+                : PageViewMode.single,
 
-                aspectRatio: pageAspect,
+            aspectRatio: pageAspect,
 
-                textDirection: TextDirection.rtl,
+            textDirection: TextDirection.rtl,
 
-                pageCacheExtent: 5,
+            pageCacheExtent: 5,
 
-                settings: FlipSettings(
-                  startPageIndex: widget.initialPage - 1,
-                  flippingTime: 360,
-                  drawShadow: true,
-                  showCenterShadow: true,
-                  enableEasing: true,
-                  enableInertia: true,
-                  cornerTriggerAreaSize: 0.25,
-                  pageBackgroundColor:
-                      const Color(0xFFFFFDF6),
-                ),
+            settings: FlipSettings(
+              startPageIndex: widget.initialPage - 1,
+              flippingTime: 360,
+              drawShadow: true,
+              showCenterShadow: true,
+              enableEasing: true,
+              enableInertia: true,
+              cornerTriggerAreaSize: 0.25,
+              pageBackgroundColor:
+                  const Color(0xFFFFFDF6),
+            ),
 
-                onPageTurn: _handlePageTurn,
+            onPageTurn: _handlePageTurn,
 
-                semanticsValueBuilder: (index, count) {
-                  return 'صفحة ${index + 1} من $count';
-                },
+            semanticsValueBuilder: (index, count) {
+              return 'صفحة ${index + 1} من $count';
+            },
 
-                onPageChanged: (leftIndex, rightIndex) {
-                  _savePage(
-                    _controller.currentPageIndex + 1,
-                  );
-                },
+            onPageChanged: (leftIndex, rightIndex) {
+              _savePage(
+                _controller.currentPageIndex + 1,
+              );
+            },
 
-                builder: (context, pageIndex, constraints) {
-                  final pageNumber = pageIndex + 1;
+            builder: (context, pageIndex, constraints) {
+              final pageNumber = pageIndex + 1;
 
-                  return _buildMushafImage(
-                    pageNumber,
-                    constraints.biggest,
-                    isWide,
-                  );
-                },
-              ),
-
-              // الشريط العلوي.
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: SafeArea(
-                  bottom: false,
-                  child: _buildTopBar(),
-                ),
-              ),
-
-              // الشريط السفلي.
-              Positioned(
-                bottom: 0,
-                left: 0,
-                right: 0,
-                child: SafeArea(
-                  top: false,
-                  child: _buildBottomBar(),
-                ),
-              ),
-            ],
+              return _buildMushafImage(
+                pageNumber,
+                constraints.biggest,
+                isWide,
+              );
+            },
           );
         },
-      ),
-    );
-  }
-
-  Widget _buildTopBar() {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(8, 4, 8, 0),
-      padding: const EdgeInsets.symmetric(
-        horizontal: 8,
-        vertical: 3,
-      ),
-      decoration: BoxDecoration(
-        color: const Color(0xFFE9E4D8)
-            .withValues(alpha: 0.88),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            tooltip: 'رجوع',
-            onPressed: () => Navigator.maybePop(context),
-            icon: const Icon(Icons.arrow_back),
-          ),
-
-          Expanded(
-            child: Text(
-              'المصحف · صفحة $_page من $_totalPages',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-
-          IconButton(
-            tooltip: 'الصفحة السابقة',
-            onPressed: () => _controller.previousPage(),
-            icon: const Icon(Icons.chevron_right),
-          ),
-
-          IconButton(
-            tooltip: 'الصفحة التالية',
-            onPressed: () => _controller.nextPage(),
-            icon: const Icon(Icons.chevron_left),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBottomBar() {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 5),
-      padding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 2,
-      ),
-      decoration: BoxDecoration(
-        color: const Color(0xFFE9E4D8)
-            .withValues(alpha: 0.88),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Text(
-            '$_page / $_totalPages',
-            style: const TextStyle(
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-
-          const Spacer(),
-
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            onPressed: () => _controller.jumpToFirstPage(),
-            icon: const Icon(Icons.first_page),
-          ),
-
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            onPressed: () => _controller.jumpToLastPage(),
-            icon: const Icon(Icons.last_page),
-          ),
-        ],
       ),
     );
   }
