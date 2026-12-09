@@ -90,7 +90,6 @@ class _MushafReaderScreenState
     _preloadAround(_page - 1);
   }
 
-  // تحميل بيانات السور وبدايات الصفحات
   Future<void> _loadMetadata() async {
     try {
       final metaRaw = await rootBundle.loadString(
@@ -112,12 +111,9 @@ class _MushafReaderScreenState
       } else if (meta is Map && meta['surahs'] is List) {
         surahs = meta['surahs'] as List<dynamic>;
       } else {
-        throw Exception(
-          'تنسيق meta.json غير معروف',
-        );
+        throw Exception('تنسيق meta.json غير معروف');
       }
 
-      // قراءة أسماء السور باستخدام رقم السورة
       for (final item in surahs) {
         if (item is! Map) continue;
 
@@ -143,7 +139,6 @@ class _MushafReaderScreenState
         );
       }
 
-      // التحقق من عدد عناصر الصفحات
       if (entries.length != _totalPages) {
         throw Exception(
           'عدد عناصر verse-to-page.json هو '
@@ -153,9 +148,6 @@ class _MushafReaderScreenState
 
       _pageStarts.clear();
 
-      // العنصر الأول يمثل الصفحة الأولى
-      // العنصر الثاني يمثل الصفحة الثانية
-      // وهكذا حتى الصفحة 604
       for (int index = 0; index < entries.length; index++) {
         final item = entries[index];
 
@@ -201,13 +193,9 @@ class _MushafReaderScreenState
         _metadataError = null;
       });
     } catch (error, stackTrace) {
-      debugPrint(
-        'خطأ تحميل بيانات المصحف: $error',
-      );
+      debugPrint('خطأ تحميل بيانات المصحف: $error');
 
-      debugPrintStack(
-        stackTrace: stackTrace,
-      );
+      debugPrintStack(stackTrace: stackTrace);
 
       if (!mounted) return;
 
@@ -223,12 +211,9 @@ class _MushafReaderScreenState
 
     if (value is num) return value.toInt();
 
-    return int.tryParse(
-      value?.toString() ?? '',
-    );
+    return int.tryParse(value?.toString() ?? '');
   }
 
-  // تحديد رقم الجزء من بداية الصفحة
   int _getJuzNumber(int pageNumber) {
     final start = _pageStarts[pageNumber];
 
@@ -249,8 +234,7 @@ class _MushafReaderScreenState
 
       final isAfterOrEqual =
           surah > startSurah ||
-          (surah == startSurah &&
-              ayah >= startAyah);
+          (surah == startSurah && ayah >= startAyah);
 
       if (isAfterOrEqual) {
         result = juz;
@@ -262,7 +246,6 @@ class _MushafReaderScreenState
     return result;
   }
 
-  // استخراج اسم السورة باستخدام رقمها
   String _getSurahName(int pageNumber) {
     final start = _pageStarts[pageNumber];
 
@@ -273,32 +256,24 @@ class _MushafReaderScreenState
     return _surahNames[surahNumber] ?? '';
   }
 
-  // مسار صورة الصفحة
   String _getPageImagePath(int pageNumber) {
     return '$_pageImageFolder$pageNumber.png';
   }
 
-  // تحميل صورة الصفحة مسبقاً
   Future<void> _preloadImage(int pageNumber) {
-    final safePage = pageNumber.clamp(
-      1,
-      _totalPages,
-    );
+    final safePage = pageNumber.clamp(1, _totalPages);
 
     return _imagePreloads.putIfAbsent(
       safePage,
       () async {
         await precacheImage(
-          AssetImage(
-            _getPageImagePath(safePage),
-          ),
+          AssetImage(_getPageImagePath(safePage)),
           context,
         );
       },
     );
   }
 
-  // تحميل الصفحات المجاورة
   void _preloadAround(int index) {
     for (int offset = -3; offset <= 4; offset++) {
       final page = index + offset + 1;
@@ -314,12 +289,9 @@ class _MushafReaderScreenState
   }
 
   void _handlePageTurn(FlipDirection direction) {
-    _preloadAround(
-      _controller.currentPageIndex,
-    );
+    _preloadAround(_controller.currentPageIndex);
   }
 
-  // حفظ آخر صفحة
   Future<void> _savePage(int page) async {
     _page = page.clamp(1, _totalPages);
 
@@ -329,15 +301,11 @@ class _MushafReaderScreenState
 
     final prefs = await SharedPreferences.getInstance();
 
-    await prefs.setInt(
-      _lastPageKey,
-      _page,
-    );
+    await prefs.setInt(_lastPageKey, _page);
 
     _preloadAround(_page - 1);
   }
 
-  // رسالة خطأ تحميل الصورة
   Widget _buildImageError(String message) {
     return ColoredBox(
       color: const Color(0xFFFFFDF6),
@@ -357,7 +325,7 @@ class _MushafReaderScreenState
     );
   }
 
-  // بناء صفحة المصحف
+  // الصفحة والإطار يملآن المساحة بالكامل.
   Widget _buildMushafImage(
     int pageNumber,
     Size size,
@@ -367,140 +335,128 @@ class _MushafReaderScreenState
     final juzNumber = _getJuzNumber(pageNumber);
 
     return SizedBox.expand(
-      child: ColoredBox(
-        color: const Color(0xFFFFFDF6),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // صورة صفحة المصحف
-            Positioned.fill(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  size.width * 0.071,
-                  size.height * 0.060,
-                  size.width * 0.069,
-                  size.height * 0.045,
-                ),
-                child: Image.asset(
-                  _getPageImagePath(pageNumber),
-                  fit: BoxFit.fill,
-                  gaplessPlayback: true,
-                  errorBuilder: (
-                    context,
-                    error,
-                    stackTrace,
-                  ) {
-                    debugPrint(
-                      'خطأ صورة الصفحة $pageNumber: $error',
-                    );
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // صورة الصفحة بدون هوامش داخلية.
+          Positioned.fill(
+            child: Image.asset(
+              _getPageImagePath(pageNumber),
+              fit: BoxFit.fill,
+              gaplessPlayback: true,
+              errorBuilder: (
+                context,
+                error,
+                stackTrace,
+              ) {
+                debugPrint(
+                  'خطأ صورة الصفحة $pageNumber: $error',
+                );
 
-                    return _buildImageError(
-                      'تعذر تحميل صورة الصفحة $pageNumber',
-                    );
-                  },
-                ),
+                return _buildImageError(
+                  'تعذر تحميل صورة الصفحة $pageNumber',
+                );
+              },
+            ),
+          ),
+
+          // إطار المصحف فوق الصورة.
+          Positioned.fill(
+            child: ColorFiltered(
+              colorFilter: const ColorFilter.mode(
+                Colors.white,
+                BlendMode.screen,
+              ),
+              child: Image.asset(
+                _framePath,
+                fit: BoxFit.fill,
+                gaplessPlayback: true,
+                errorBuilder: (
+                  context,
+                  error,
+                  stackTrace,
+                ) {
+                  debugPrint(
+                    'خطأ تحميل إطار المصحف: $error',
+                  );
+
+                  return _buildImageError(
+                    'تعذر تحميل إطار المصحف',
+                  );
+                },
               ),
             ),
+          ),
 
-            // إطار المصحف فوق صورة الصفحة
-            Positioned.fill(
-              child: ColorFiltered(
-                colorFilter: const ColorFilter.mode(
-                  Colors.white,
-                  BlendMode.screen,
-                ),
-                child: Image.asset(
-                  _framePath,
-                  fit: BoxFit.fill,
-                  gaplessPlayback: true,
-                  errorBuilder: (
-                    context,
-                    error,
-                    stackTrace,
-                  ) {
-                    debugPrint(
-                      'خطأ تحميل إطار المصحف: $error',
-                    );
-
-                    return _buildImageError(
-                      'تعذر تحميل إطار المصحف',
-                    );
-                  },
-                ),
-              ),
-            ),
-
-            // اسم السورة
-            Positioned(
-              left: size.width * 0.105,
-              top: size.height * 0.012,
-              width: size.width * 0.185,
-              height: size.height * 0.035,
-              child: Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    surahName,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF315C68),
-                    ),
+          // اسم السورة.
+          Positioned(
+            left: size.width * 0.105,
+            top: size.height * 0.012,
+            width: size.width * 0.185,
+            height: size.height * 0.035,
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  surahName,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF315C68),
                   ),
                 ),
               ),
             ),
+          ),
 
-            // رقم الجزء
-            Positioned(
-              right: size.width * 0.105,
-              top: size.height * 0.012,
-              width: size.width * 0.185,
-              height: size.height * 0.035,
-              child: Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    'الجزء $juzNumber',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF315C68),
-                    ),
+          // رقم الجزء.
+          Positioned(
+            right: size.width * 0.105,
+            top: size.height * 0.012,
+            width: size.width * 0.185,
+            height: size.height * 0.035,
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'الجزء $juzNumber',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF315C68),
                   ),
                 ),
               ),
             ),
+          ),
 
-            // رقم الصفحة
-            Positioned(
-              left: size.width * 0.43,
-              bottom: size.height * 0.006,
-              width: size.width * 0.14,
-              height: size.height * 0.030,
-              child: Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    '$pageNumber',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF315C68),
-                    ),
+          // رقم الصفحة.
+          Positioned(
+            left: size.width * 0.43,
+            bottom: size.height * 0.006,
+            width: size.width * 0.14,
+            height: size.height * 0.030,
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '$pageNumber',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF315C68),
                   ),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
-  // شاشة خطأ بيانات المصحف
   Widget _buildMetadataError() {
     return ColoredBox(
       color: const Color(0xFFFFFDF6),
@@ -515,9 +471,7 @@ class _MushafReaderScreenState
                 size: 42,
                 color: Colors.brown,
               ),
-
               const SizedBox(height: 12),
-
               const Text(
                 'تعذر تحميل بيانات المصحف',
                 style: TextStyle(
@@ -526,9 +480,7 @@ class _MushafReaderScreenState
                   color: Color(0xFF72552C),
                 ),
               ),
-
               const SizedBox(height: 10),
-
               Text(
                 _metadataError ?? 'خطأ غير معروف',
                 textAlign: TextAlign.center,
@@ -537,9 +489,7 @@ class _MushafReaderScreenState
                   color: Colors.brown,
                 ),
               ),
-
               const SizedBox(height: 16),
-
               ElevatedButton.icon(
                 onPressed: () {
                   setState(() {
@@ -577,18 +527,20 @@ class _MushafReaderScreenState
 
           final isWide = width > height;
 
-          final pageAspect = width / height;
+          // نسبة الصفحة الواحدة.
+          // في الوضع الأفقي نخصص نصف العرض لكل صفحة.
+          final pageAspect = isWide
+              ? (width / 2) / height
+              : width / height;
 
           return Stack(
             fit: StackFit.expand,
             children: [
-              // محرك تقليب الصفحات
               if (_metadataError != null)
                 _buildMetadataError()
               else
                 TurnablePage(
                   controller: _controller,
-
                   pageCount: _totalPages,
 
                   pageViewMode: isWide
@@ -602,8 +554,7 @@ class _MushafReaderScreenState
                   pageCacheExtent: 5,
 
                   settings: FlipSettings(
-                    startPageIndex:
-                        widget.initialPage - 1,
+                    startPageIndex: widget.initialPage - 1,
                     flippingTime: 360,
                     drawShadow: true,
                     showCenterShadow: true,
@@ -655,7 +606,7 @@ class _MushafReaderScreenState
                   },
                 ),
 
-              // الشريط العلوي
+              // الشريط العلوي.
               Positioned(
                 top: 0,
                 left: 0,
@@ -666,7 +617,7 @@ class _MushafReaderScreenState
                 ),
               ),
 
-              // الشريط السفلي
+              // الشريط السفلي.
               Positioned(
                 bottom: 0,
                 left: 0,
@@ -683,15 +634,9 @@ class _MushafReaderScreenState
     );
   }
 
-  // الشريط العلوي
   Widget _buildTopBar() {
     return Container(
-      margin: const EdgeInsets.fromLTRB(
-        8,
-        4,
-        8,
-        0,
-      ),
+      margin: const EdgeInsets.fromLTRB(8, 4, 8, 0),
       padding: const EdgeInsets.symmetric(
         horizontal: 8,
         vertical: 3,
@@ -710,7 +655,6 @@ class _MushafReaderScreenState
             },
             icon: const Icon(Icons.arrow_back),
           ),
-
           Expanded(
             child: Text(
               'المصحف · صفحة $_page من $_totalPages',
@@ -721,7 +665,6 @@ class _MushafReaderScreenState
               ),
             ),
           ),
-
           IconButton(
             tooltip: 'الصفحة السابقة',
             onPressed: () {
@@ -729,7 +672,6 @@ class _MushafReaderScreenState
             },
             icon: const Icon(Icons.chevron_right),
           ),
-
           IconButton(
             tooltip: 'الصفحة التالية',
             onPressed: () {
@@ -742,15 +684,9 @@ class _MushafReaderScreenState
     );
   }
 
-  // الشريط السفلي
   Widget _buildBottomBar() {
     return Container(
-      margin: const EdgeInsets.fromLTRB(
-        12,
-        0,
-        12,
-        5,
-      ),
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 5),
       padding: const EdgeInsets.symmetric(
         horizontal: 12,
         vertical: 2,
@@ -768,9 +704,7 @@ class _MushafReaderScreenState
               fontWeight: FontWeight.w600,
             ),
           ),
-
           const Spacer(),
-
           IconButton(
             visualDensity: VisualDensity.compact,
             onPressed: () {
@@ -778,7 +712,6 @@ class _MushafReaderScreenState
             },
             icon: const Icon(Icons.first_page),
           ),
-
           IconButton(
             visualDensity: VisualDensity.compact,
             onPressed: () {
