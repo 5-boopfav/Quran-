@@ -101,32 +101,40 @@ class _MushafReaderScreenState
         children: [
           ColoredBox(
             color: const Color(0xFFFFFDF6),
-            child: Image.asset(
-              _imagePath(pageNumber),
-              fit: isWide
-                  ? BoxFit.fill
-                  : BoxFit.contain,
-              alignment: Alignment.center,
-              gaplessPlayback: true,
-              errorBuilder: (context, error, stackTrace) {
-                debugPrint(
-                  'تعذر تحميل صورة الصفحة $pageNumber: $error',
-                );
+            child: Padding(
+              // تصغير صورة المصحف أفقياً فقط.
+              padding: EdgeInsets.symmetric(
+                horizontal: size.width * 0.07,
+              ),
+              child: SizedBox.expand(
+                child: Image.asset(
+                  _imagePath(pageNumber),
+                  fit: isWide
+                      ? BoxFit.fill
+                      : BoxFit.contain,
+                  alignment: Alignment.center,
+                  gaplessPlayback: true,
+                  errorBuilder: (context, error, stackTrace) {
+                    debugPrint(
+                      'تعذر تحميل صورة الصفحة $pageNumber: $error',
+                    );
 
-                return Center(
-                  child: Text(
-                    'تعذر تحميل صورة الصفحة $pageNumber',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Color(0xFF72552C),
-                    ),
-                  ),
-                );
-              },
+                    return Center(
+                      child: Text(
+                        'تعذر تحميل صورة الصفحة $pageNumber',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Color(0xFF72552C),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
             ),
           ),
 
-          // إطار المصحف فوق صورة الصفحة.
+          // إطار المصحف ثابت فوق صورة الصفحة.
           Positioned.fill(
             child: Image.asset(
               _framePath,
