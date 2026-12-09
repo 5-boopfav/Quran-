@@ -95,6 +95,12 @@ class _MushafReaderScreenState
     Size size,
     bool isWide,
   ) {
+    final horizontalPadding = size.width * 0.07;
+
+    final verticalPadding = isWide
+        ? size.height * 0.09
+        : 0.0;
+
     return SizedBox.expand(
       child: Stack(
         fit: StackFit.expand,
@@ -102,16 +108,16 @@ class _MushafReaderScreenState
           ColoredBox(
             color: const Color(0xFFFFFDF6),
             child: Padding(
-              // تصغير صورة المصحف أفقياً فقط.
-              padding: EdgeInsets.symmetric(
-                horizontal: size.width * 0.07,
+              padding: EdgeInsets.fromLTRB(
+                horizontalPadding,
+                verticalPadding,
+                horizontalPadding,
+                verticalPadding,
               ),
               child: SizedBox.expand(
                 child: Image.asset(
                   _imagePath(pageNumber),
-                  fit: isWide
-                      ? BoxFit.fill
-                      : BoxFit.contain,
+                  fit: BoxFit.fill,
                   alignment: Alignment.center,
                   gaplessPlayback: true,
                   errorBuilder: (context, error, stackTrace) {
@@ -134,8 +140,12 @@ class _MushafReaderScreenState
             ),
           ),
 
-          // إطار المصحف ثابت فوق صورة الصفحة.
-          Positioned.fill(
+          // إطار المصحف مع ترك مساحة أعلى شريط الإشعارات.
+          Positioned(
+            top: MediaQuery.of(context).padding.top,
+            left: 0,
+            right: 0,
+            bottom: 0,
             child: Image.asset(
               _framePath,
               fit: BoxFit.fill,
