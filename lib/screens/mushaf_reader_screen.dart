@@ -1,9 +1,6 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:turnable_page/turnable_page.dart';
 
@@ -22,77 +19,62 @@ class MushafReaderScreen extends StatefulWidget {
 
 class _MushafReaderScreenState
     extends State<MushafReaderScreen> {
+  static const int _totalPages = 604;
   static const _lastPageKey = 'mushaf_last_page';
 
   final PageFlipController _controller = PageFlipController();
 
-  final Map<int, Future<Map<String, dynamic>>> _pageFutures = {};
-
   int _page = 1;
+
+  final Map<int, Future<void>> _imagePreloads = {};
 
   @override
   void initState() {
     super.initState();
 
-    _page = widget.initialPage.clamp(1, 604);
+    _page = widget.initialPage.clamp(1, _totalPages);
 
     _preloadAround(_page - 1);
   }
 
-  Future<Map<String, dynamic>> _loadPage(int page) async {
-    final raw = await rootBundle.loadString(
-      'assets/mushaf/pages/page-${page.toString().padLeft(3, '0')}.json',
-    );
-
-    return jsonDecode(raw) as Map<String, dynamic>;
+  String _imagePath(int pageNumber) {
+    return 'assets/mushaf/images/$pageNumber.png';
   }
 
-  Future<Map<String, dynamic>> _getPage(int page) {
-    final safePage = page.clamp(1, 604);
+  Future<void> _preloadImage(int pageNumber) {
+    final safePage = pageNumber.clamp(1, _totalPages);
 
-    return _pageFutures.putIfAbsent(
+    return _imagePreloads.putIfAbsent(
       safePage,
-      () => _loadPage(safePage),
+      () async {
+        await precacheImage(
+          AssetImage(_imagePath(safePage)),
+          context,
+        );
+      },
     );
-  }
-
-  // الصفحات التي تتوفر لها صور PNG.
-  bool _hasMushafImage(int pageNumber) {
-    return pageNumber >= 110 && pageNumber <= 118;
   }
 
   void _preloadAround(int index) {
     for (int offset = -4; offset <= 5; offset++) {
       final page = index + offset + 1;
 
-      if (page < 1 || page > 604) {
+      if (page < 1 || page > _totalPages) {
         continue;
       }
-
-      // لا نحمّل JSON للصفحات التي تعتمد على الصور.
-      if (_hasMushafImage(page)) {
-        continue;
-      }
-
-      final future = _getPage(page);
 
       unawaited(
-        future.then<void>(
-          (_) {},
-          onError: (Object error) {},
-        ),
+        _preloadImage(page).catchError((_) {}),
       );
     }
   }
 
   void _handlePageTurn(FlipDirection direction) {
-    final currentIndex = _controller.currentPageIndex;
-
-    _preloadAround(currentIndex);
+    _preloadAround(_controller.currentPageIndex);
   }
 
   Future<void> _savePage(int page) async {
-    _page = page.clamp(1, 604);
+    _page = page.clamp(1, _totalPages);
 
     if (mounted) {
       setState(() {});
@@ -105,23 +87,35 @@ class _MushafReaderScreenState
     _preloadAround(_page - 1);
   }
 
-  // عرض صورة المصحف مباشرة.
   Widget _buildMushafImage(
     int pageNumber,
     Size size,
+    bool isWide,
   ) {
     return SizedBox.expand(
       child: ColoredBox(
         color: const Color(0xFFFFFDF6),
         child: Image.asset(
-          'assets/mushaf/images/$pageNumber.png',
-          fit: BoxFit.contain,
+          _imagePath(pageNumber),
+
+          // عمودي: يحافظ على تناسب الصورة.
+          // أفقي: يملأ العرض والارتفاع دون قص.
+          fit: isWide ? BoxFit.fill : BoxFit.contain,
+
           alignment: Alignment.center,
+
+          gaplessPlayback: true,
+
           errorBuilder: (context, error, stackTrace) {
-            return const Center(
+            debugPrint(
+              'تعذر تحميل صورة الصفحة $pageNumber: $error',
+            );
+
+            return Center(
               child: Text(
-                'تعذر عرض صورة الصفحة',
-                style: TextStyle(
+                'تعذر تحميل صورة الصفحة $pageNumber',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
                   color: Color(0xFF72552C),
                 ),
               ),
@@ -142,7 +136,6 @@ class _MushafReaderScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFFFFDF6),
-
       body: LayoutBuilder(
         builder: (context, outer) {
           final width = outer.maxWidth;
@@ -157,7 +150,7 @@ class _MushafReaderScreenState
             children: [
               TurnablePage(
                 controller: _controller,
-                pageCount: 604,
+                pageCount: _totalPages,
 
                 pageViewMode: isWide
                     ? PageViewMode.double
@@ -196,44 +189,10 @@ class _MushafReaderScreenState
                 builder: (context, pageIndex, constraints) {
                   final pageNumber = pageIndex + 1;
 
-                  // الصفحات 110 إلى 118 تعتمد على الصور فقط.
-                  if (_hasMushafImage(pageNumber)) {
-                    return _buildMushafImage(
-                      pageNumber,
-                      constraints.biggest,
-                    );
-                  }
-
-                  // بقية الصفحات تستمر باستخدام JSON.
-                  return FutureBuilder<Map<String, dynamic>>(
-                    future: _getPage(pageNumber),
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState !=
-                          ConnectionState.done) {
-                        return const ColoredBox(
-                          color: Color(0xFFFFFDF6),
-                          child: Center(
-                            child: CircularProgressIndicator(),
-                          ),
-                        );
-                      }
-
-                      if (snapshot.hasError ||
-                          !snapshot.hasData) {
-                        return const ColoredBox(
-                          color: Color(0xFFFFFDF6),
-                          child: Center(
-                            child: Text('تعذر تحميل الصفحة'),
-                          ),
-                        );
-                      }
-
-                      return MushafPage(
-                        data: snapshot.data!,
-                        pageNumber: pageNumber,
-                        size: constraints.biggest,
-                      );
-                    },
+                  return _buildMushafImage(
+                    pageNumber,
+                    constraints.biggest,
+                    isWide,
                   );
                 },
               ),
@@ -288,7 +247,7 @@ class _MushafReaderScreenState
 
           Expanded(
             child: Text(
-              'المصحف · صفحة $_page من 604',
+              'المصحف · صفحة $_page من $_totalPages',
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 15,
@@ -328,7 +287,7 @@ class _MushafReaderScreenState
       child: Row(
         children: [
           Text(
-            '$_page / 604',
+            '$_page / $_totalPages',
             style: const TextStyle(
               fontWeight: FontWeight.w600,
             ),
@@ -348,192 +307,6 @@ class _MushafReaderScreenState
             icon: const Icon(Icons.last_page),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class MushafPage extends StatelessWidget {
-  final Map<String, dynamic> data;
-  final int pageNumber;
-  final Size size;
-
-  const MushafPage({
-    super.key,
-    required this.data,
-    required this.pageNumber,
-    required this.size,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final verses =
-        (data['verses'] as List<dynamic>)
-            .cast<Map<String, dynamic>>();
-
-    final words = <String, String>{};
-
-    for (final verse in verses) {
-      final surah = verse['surah_number'];
-      final ayah = verse['ayah_number'];
-
-      for (final word in (verse['words'] as List<dynamic>)) {
-        words['$surah:$ayah:${word['word_index']}'] =
-            word['text'] as String;
-      }
-    }
-
-    final lines =
-        (data['lines'] as List<dynamic>)
-            .cast<Map<String, dynamic>>();
-
-    final lineCount = math.max(lines.length, 1);
-
-    final horizontalPadding = (size.width * 0.045)
-        .clamp(5.0, 24.0)
-        .toDouble();
-
-    final verticalPadding = (size.height * 0.018)
-        .clamp(5.0, 16.0)
-        .toDouble();
-
-    final availableTextHeight = math.max(
-      1.0,
-      size.height - verticalPadding * 2 - 45,
-    );
-
-    final fontByWidth = size.width / 17.5;
-
-    final fontByHeight =
-        availableTextHeight / (lineCount * 1.65);
-
-    final fontSize = math.min(
-      fontByWidth,
-      fontByHeight,
-    ).clamp(10.0, 32.0).toDouble();
-
-    return ColoredBox(
-      color: const Color(0xFFFFFDF6),
-
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          horizontalPadding,
-          verticalPadding,
-          horizontalPadding,
-          verticalPadding,
-        ),
-        child: Column(
-          children: [
-            Container(
-              height: 2,
-              decoration: const BoxDecoration(
-                border: Border(
-                  top: BorderSide(
-                    color: Color(0xFFB89B62),
-                    width: 1.2,
-                  ),
-                  bottom: BorderSide(
-                    color: Color(0xFFB89B62),
-                    width: 0.5,
-                  ),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 5),
-
-            Expanded(
-              child: Column(
-                children: lines.map((line) {
-                  final isHeader =
-                      line['type'] == 'surah-header';
-
-                  if (isHeader) {
-                    return Expanded(
-                      flex: 2,
-                      child: Center(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            line['text'] as String,
-                            textAlign: TextAlign.center,
-                            textDirection: TextDirection.rtl,
-                            style: TextStyle(
-                              fontSize: fontSize * 0.92,
-                              fontWeight: FontWeight.bold,
-                              color: const Color(0xFF72552C),
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  }
-
-                  final tokens =
-                      line['tokens'] as List<dynamic>;
-
-                  final text = tokens.map((token) {
-                    final key =
-                        '${token['s']}:${token['a']}:${token['w']}';
-
-                    return words[key] ?? '';
-                  }).where((word) => word.isNotEmpty).join('  ');
-
-                  return Expanded(
-                    child: Center(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          text,
-                          textDirection: TextDirection.rtl,
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          softWrap: false,
-                          style: TextStyle(
-                            fontSize: fontSize,
-                            height: 1.35,
-                            color: const Color(0xFF202018),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-
-            const SizedBox(height: 5),
-
-            Row(
-              children: [
-                const Expanded(
-                  child: Divider(
-                    color: Color(0xFFB89B62),
-                  ),
-                ),
-
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                  ),
-                  child: Text(
-                    '$pageNumber',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: Color(0xFF72552C),
-                    ),
-                  ),
-                ),
-
-                const Expanded(
-                  child: Divider(
-                    color: Color(0xFFB89B62),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
       ),
     );
   }
