@@ -22,7 +22,6 @@ class MushafReaderScreen extends StatefulWidget {
 class _MushafReaderScreenState
     extends State<MushafReaderScreen> {
   static const int _totalPages = 604;
-
   static const _lastPageKey = 'mushaf_last_page';
 
   static const _framePath =
@@ -37,13 +36,10 @@ class _MushafReaderScreenState
   int _page = 1;
 
   bool _metadataReady = false;
-
   String? _metadataError;
 
   final Map<int, String> _surahNames = {};
-
   final Map<int, Map<String, int>> _pageStarts = {};
-
   final Map<int, Future<void>> _imagePreloads = {};
 
   static const List<List<int>> _juzStarts = [
@@ -86,7 +82,6 @@ class _MushafReaderScreenState
     _page = widget.initialPage.clamp(1, _totalPages);
 
     _loadMetadata();
-
     _preloadAround(_page - 1);
   }
 
@@ -101,7 +96,6 @@ class _MushafReaderScreenState
       );
 
       final meta = jsonDecode(metaRaw);
-
       final pageData = jsonDecode(pageRaw);
 
       final List<dynamic> surahs;
@@ -118,7 +112,6 @@ class _MushafReaderScreenState
         if (item is! Map) continue;
 
         final id = _toInt(item['id']);
-
         final name = item['name']?.toString();
 
         if (id != null && name != null) {
@@ -158,7 +151,6 @@ class _MushafReaderScreenState
         }
 
         final surah = _toInt(item['surah']);
-
         final ayah = _toInt(item['ayah']);
 
         if (surah == null || ayah == null) {
@@ -194,7 +186,6 @@ class _MushafReaderScreenState
       });
     } catch (error, stackTrace) {
       debugPrint('خطأ تحميل بيانات المصحف: $error');
-
       debugPrintStack(stackTrace: stackTrace);
 
       if (!mounted) return;
@@ -208,7 +199,6 @@ class _MushafReaderScreenState
 
   int? _toInt(dynamic value) {
     if (value is int) return value;
-
     if (value is num) return value.toInt();
 
     return int.tryParse(value?.toString() ?? '');
@@ -220,16 +210,13 @@ class _MushafReaderScreenState
     if (start == null) return 1;
 
     final surah = start['surah']!;
-
     final ayah = start['ayah']!;
 
     int result = 1;
 
     for (final item in _juzStarts) {
       final juz = item[0];
-
       final startSurah = item[1];
-
       final startAyah = item[2];
 
       final isAfterOrEqual =
@@ -251,9 +238,7 @@ class _MushafReaderScreenState
 
     if (start == null) return '';
 
-    final surahNumber = start['surah'];
-
-    return _surahNames[surahNumber] ?? '';
+    return _surahNames[start['surah']] ?? '';
   }
 
   String _getPageImagePath(int pageNumber) {
@@ -278,9 +263,7 @@ class _MushafReaderScreenState
     for (int offset = -3; offset <= 4; offset++) {
       final page = index + offset + 1;
 
-      if (page < 1 || page > _totalPages) {
-        continue;
-      }
+      if (page < 1 || page > _totalPages) continue;
 
       unawaited(
         _preloadImage(page).catchError((_) {}),
@@ -325,20 +308,18 @@ class _MushafReaderScreenState
     );
   }
 
-  // الصفحة والإطار يملآن المساحة بالكامل.
   Widget _buildMushafImage(
     int pageNumber,
     Size size,
   ) {
     final surahName = _getSurahName(pageNumber);
-
     final juzNumber = _getJuzNumber(pageNumber);
 
     return SizedBox.expand(
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // صورة الصفحة بدون هوامش داخلية.
+          // صورة الصفحة
           Positioned.fill(
             child: Image.asset(
               _getPageImagePath(pageNumber),
@@ -360,7 +341,7 @@ class _MushafReaderScreenState
             ),
           ),
 
-          // إطار المصحف فوق الصورة.
+          // إطار المصحف
           Positioned.fill(
             child: ColorFiltered(
               colorFilter: const ColorFilter.mode(
@@ -388,7 +369,7 @@ class _MushafReaderScreenState
             ),
           ),
 
-          // اسم السورة.
+          // اسم السورة
           Positioned(
             left: size.width * 0.105,
             top: size.height * 0.012,
@@ -410,7 +391,7 @@ class _MushafReaderScreenState
             ),
           ),
 
-          // رقم الجزء.
+          // رقم الجزء
           Positioned(
             right: size.width * 0.105,
             top: size.height * 0.012,
@@ -432,7 +413,7 @@ class _MushafReaderScreenState
             ),
           ),
 
-          // رقم الصفحة.
+          // رقم الصفحة
           Positioned(
             left: size.width * 0.43,
             bottom: size.height * 0.006,
@@ -511,7 +492,6 @@ class _MushafReaderScreenState
   @override
   void dispose() {
     _controller.dispose();
-
     super.dispose();
   }
 
@@ -522,13 +502,11 @@ class _MushafReaderScreenState
       body: LayoutBuilder(
         builder: (context, outer) {
           final width = outer.maxWidth;
-
           final height = outer.maxHeight;
-
           final isWide = width > height;
 
-          // نسبة الصفحة الواحدة.
-          // في الوضع الأفقي نخصص نصف العرض لكل صفحة.
+          // عمودي: نفس نسبة الشاشة السابقة.
+          // أفقي: نصف العرض لكل صفحة لتكبيرها.
           final pageAspect = isWide
               ? (width / 2) / height
               : width / height;
@@ -550,7 +528,6 @@ class _MushafReaderScreenState
                   aspectRatio: pageAspect,
 
                   textDirection: TextDirection.rtl,
-
                   pageCacheExtent: 5,
 
                   settings: FlipSettings(
@@ -590,15 +567,7 @@ class _MushafReaderScreenState
                   ) {
                     final pageNumber = pageIndex + 1;
 
-                    if (!_metadataReady) {
-                      return const ColoredBox(
-                        color: Color(0xFFFFFDF6),
-                        child: Center(
-                          child: CircularProgressIndicator(),
-                        ),
-                      );
-                    }
-
+                    // عرض الصورة مباشرة دون انتظار JSON.
                     return _buildMushafImage(
                       pageNumber,
                       constraints.biggest,
@@ -606,7 +575,7 @@ class _MushafReaderScreenState
                   },
                 ),
 
-              // الشريط العلوي.
+              // الشريط العلوي
               Positioned(
                 top: 0,
                 left: 0,
@@ -617,7 +586,7 @@ class _MushafReaderScreenState
                 ),
               ),
 
-              // الشريط السفلي.
+              // الشريط السفلي
               Positioned(
                 bottom: 0,
                 left: 0,
