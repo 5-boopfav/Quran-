@@ -44,6 +44,15 @@ class _MushafReaderScreenState
     return 'assets/mushaf/images/$pageNumber.png';
   }
 
+  // تحويل الأرقام الإنجليزية إلى أرقام عربية.
+  String _arabicNumber(int number) {
+    const arabicDigits = '٠١٢٣٤٥٦٧٨٩';
+
+    return number.toString().split('').map((digit) {
+      return arabicDigits[int.parse(digit)];
+    }).join();
+  }
+
   Future<void> _preloadImage(int pageNumber) {
     final safePage = pageNumber.clamp(1, _totalPages);
 
@@ -95,11 +104,10 @@ class _MushafReaderScreenState
     Size size,
     bool isWide,
   ) {
-    final horizontalPadding = size.width * 0.07;
-
-    // ضبط مساحة النص داخل الإطار في الوضعين.
-    final topPadding = size.height * 0.065;
-    final bottomPadding = size.height * 0.075;
+    // إزاحة صورة الصفحة فقط، دون تحريك الإطار.
+    final double pageOffset = isWide
+        ? size.height * 0.035
+        : size.height * 0.025;
 
     return SizedBox.expand(
       child: Stack(
@@ -107,40 +115,46 @@ class _MushafReaderScreenState
         children: [
           ColoredBox(
             color: const Color(0xFFFFFDF6),
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                horizontalPadding,
-                topPadding,
-                horizontalPadding,
-                bottomPadding,
-              ),
-              child: SizedBox.expand(
-                child: Image.asset(
-                  _imagePath(pageNumber),
-                  fit: BoxFit.fill,
-                  alignment: Alignment.center,
-                  gaplessPlayback: true,
-                  errorBuilder: (context, error, stackTrace) {
-                    debugPrint(
-                      'تعذر تحميل صورة الصفحة $pageNumber: $error',
-                    );
+          ),
 
-                    return Center(
-                      child: Text(
-                        'تعذر تحميل صورة الصفحة $pageNumber',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Color(0xFF72552C),
-                        ),
-                      ),
-                    );
-                  },
+          // صورة صفحة المصحف.
+          Positioned.fill(
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: size.width * 0.07,
+              ),
+              child: ClipRect(
+                child: Transform.translate(
+                  offset: Offset(0, pageOffset),
+                  child: SizedBox.expand(
+                    child: Image.asset(
+                      _imagePath(pageNumber),
+                      fit: BoxFit.fill,
+                      alignment: Alignment.center,
+                      gaplessPlayback: true,
+                      errorBuilder: (context, error, stackTrace) {
+                        debugPrint(
+                          'تعذر تحميل صورة الصفحة $pageNumber: $error',
+                        );
+
+                        return Center(
+                          child: Text(
+                            'تعذر تحميل صورة الصفحة $pageNumber',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Color(0xFF72552C),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
 
-          // إطار المصحف.
+          // الإطار ثابت ولا يتغير موضعه.
           Positioned(
             top: MediaQuery.of(context).padding.top,
             left: 0,
@@ -163,19 +177,34 @@ class _MushafReaderScreenState
                   },
                 ),
 
-                // رقم الصفحة داخل شعار الكتاب أسفل الإطار.
+                // رقم الصفحة داخل أيقونة الختمة.
                 Positioned(
                   left: 0,
                   right: 0,
                   bottom: size.height * 0.012,
                   child: Center(
-                    child: Text(
-                      '$_page',
-                      textDirection: TextDirection.ltr,
-                      style: TextStyle(
-                        fontSize: size.width * 0.025,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF294B62),
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: size.width * 0.012,
+                        vertical: size.height * 0.002,
+                      ),
+                      child: Text(
+                        _arabicNumber(_page),
+                        textDirection: TextDirection.rtl,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: isWide
+                              ? size.width * 0.025
+                              : size.width * 0.035,
+                          fontWeight: FontWeight.w900,
+                          color: const Color(0xFF173D55),
+                          shadows: const [
+                            Shadow(
+                              color: Colors.white,
+                              blurRadius: 3,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
